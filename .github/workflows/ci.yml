@@ -64,4 +64,7 @@ jobs:
           registry-url: ${{ env.NPM_REGISTRY_URL }}
       - run: bun install --frozen-lockfile
       - run: bun run build
-      - run: bun x npm publish --dry-run
+      # npm 11+ refuses a dry-run over a version that is already on the registry,
+      # so every push to main after a release used to fail here.
+      - run: bun x npm version prerelease --preid=ci.${{ github.run_id }} --no-git-tag-version --ignore-scripts
+      - run: bun x npm publish --dry-run --tag ci
