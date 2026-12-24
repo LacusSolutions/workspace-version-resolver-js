@@ -1,6 +1,6 @@
 {
   "name": "workspace-version-resolver",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A JavaScript/TypeScript package to resolve monorepo internal dependencies using workspace protocol",
   "license": "MIT",
   "author": {
