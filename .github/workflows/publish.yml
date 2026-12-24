@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# Queue releases instead of overlapping or cancelling them.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 env:
   HUSKY: 0
   NODE_VERSION: 26
@@ -25,6 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A queued run must start from the release commit pushed by the previous
+          # one, otherwise `semantic-release` sees an outdated branch and skips it.
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -46,3 +54,21 @@ jobs:
       - run: bun run test:ci
 
       - run: npm run release
+      # The release tag is pushed before the package is published. If publishing
+      # fails, a re-run finds the tag, has nothing to release and would pass.
+      - name: Check that the latest release is on NPM
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          TAG=$(git describe --tags --abbrev=0 --match 'v*')
+          VERSION=${TAG#v}
+
+          for delay in 0 10 20 30 60; do
+            sleep "$delay"
+            if npm view "$NAME@$VERSION" version --prefer-online | grep -Fqx "$VERSION"; then
+              echo "$NAME@$VERSION is on NPM"
+              exit 0
+            fi
+          done
+
+          echo "::error::$TAG exists but $NAME@$VERSION is not on NPM. Fix the cause and push a new commit to main to publish the next version."
+          exit 1
