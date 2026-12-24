@@ -56,19 +56,21 @@ jobs:
       - run: npm run release
       # The release tag is pushed before the package is published. If publishing
       # fails, a re-run finds the tag, has nothing to release and would pass.
+      # NPM processes packages after accepting them, and its responses are cached
+      # for 5 minutes, so a new version can take several minutes to show up.
       - name: Check that the latest release is on NPM
         run: |
           NAME=$(node -p "require('./package.json').name")
           TAG=$(git describe --tags --abbrev=0 --match 'v*')
           VERSION=${TAG#v}
 
-          for delay in 0 10 20 30 60; do
-            sleep "$delay"
+          for attempt in $(seq 1 30); do
+            [ "$attempt" -eq 1 ] || sleep 30
             if npm view "$NAME@$VERSION" version --prefer-online | grep -Fqx "$VERSION"; then
               echo "$NAME@$VERSION is on NPM"
               exit 0
             fi
           done
 
-          echo "::error::$TAG exists but $NAME@$VERSION is not on NPM. Fix the cause and push a new commit to main to publish the next version."
+          echo "::error::$TAG exists but $NAME@$VERSION was not found on NPM after 15 minutes. If the release step published it, re-run this job later to check again. Otherwise, fix the cause and push a new commit to main to publish the next version."
           exit 1
